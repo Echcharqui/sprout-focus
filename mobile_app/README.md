@@ -45,9 +45,10 @@ Deep Focus is optional. A native Android foreground service checks which app is 
 | --- | --- |
 | Usage Access | Detects the active app during a guarded session. App activity is processed in memory. The selected block list stays on the device. |
 | Display over other apps | Shows the return prompt over a selected app. Other apps remain usable. |
+| Unrestricted battery use | Keeps Deep Focus running while other apps are open. On HyperOS, select **No restrictions** in **App info → Power**. |
 | Foreground service | Runs the monitoring while Deep Focus is active. Its notification provides a stop action when notifications are allowed. |
 
-Monitoring ends when the session finishes, when either required permission is revoked, or when you stop Deep Focus from its notification. The notification action stops monitoring and leaves the timer running.
+Set up Usage Access, Display over other apps, and unrestricted battery use before enabling Deep Focus. Monitoring ends when the session finishes, when a required setting is turned off, or when you stop Deep Focus from its notification. The notification action stops monitoring and leaves the timer running.
 
 ## Architecture
 

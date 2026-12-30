@@ -13,17 +13,15 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
-import android.graphics.Color
+import android.content.pm.PackageManager
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
-import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.View
 import android.view.WindowManager
-import android.widget.Button
-import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 
@@ -107,7 +105,8 @@ class FocusGuardService : Service() {
       cursor = now
     }
 
-    if (foreground?.first?.let(blockedApps::contains) == true) showOverlay()
+    val blockedPackage = foreground?.first?.takeIf(blockedApps::contains)
+    if (blockedPackage != null) showOverlay(blockedPackage)
     else hideOverlay()
     handler.postDelayed(poll, minOf(POLL_INTERVAL_MS, deadline - now))
   }
@@ -186,33 +185,21 @@ class FocusGuardService : Service() {
       context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getLong(STOPPED_DEADLINE, 0) == deadline
   }
 
-  private fun showOverlay() {
-    if (overlay != null) return
-    val padding = (resources.displayMetrics.density * 24).toInt()
-    val panel = LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL
-      gravity = Gravity.CENTER
-      setPadding(padding, padding, padding, padding)
-      setBackgroundColor(Color.rgb(11, 16, 13))
-      isClickable = true
+  private fun showOverlay(blockedPackage: String) {
+    if (overlay?.tag == blockedPackage) return
+    hideOverlay()
+    val panel = LayoutInflater.from(this).inflate(R.layout.focus_guard_block_screen, null)
+    panel.tag = blockedPackage
+    val badge = panel.findViewById<TextView>(R.id.focus_guard_blocked_app)
+    @Suppress("DEPRECATION")
+    val label = try {
+      packageManager.getApplicationInfo(blockedPackage, 0).loadLabel(packageManager).toString()
+    } catch (_: PackageManager.NameNotFoundException) {
+      ""
     }
-    panel.addView(TextView(this).apply {
-      setText(R.string.focus_guard_block_title)
-      setTextColor(Color.rgb(244, 248, 244))
-      textSize = 26f
-      gravity = Gravity.CENTER
-    })
-    panel.addView(TextView(this).apply {
-      setText(R.string.focus_guard_block_body)
-      setTextColor(Color.rgb(187, 201, 191))
-      textSize = 16f
-      gravity = Gravity.CENTER
-      setPadding(0, padding / 2, 0, padding)
-    })
-    panel.addView(Button(this).apply {
-      setText(R.string.focus_guard_return)
-      setOnClickListener { openSproutFocus() }
-    })
+    if (label.isBlank()) badge.visibility = View.GONE
+    else badge.text = getString(R.string.focus_guard_blocked_app, label)
+    panel.findViewById<View>(R.id.focus_guard_return_button).setOnClickListener { openSproutFocus() }
 
     val params = WindowManager.LayoutParams(
       WindowManager.LayoutParams.MATCH_PARENT,
@@ -224,7 +211,7 @@ class FocusGuardService : Service() {
         WindowManager.LayoutParams.TYPE_PHONE
       },
       WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-      PixelFormat.OPAQUE
+      PixelFormat.TRANSLUCENT
     )
     if (runCatching { windows.addView(panel, params) }.isSuccess) overlay = panel
   }

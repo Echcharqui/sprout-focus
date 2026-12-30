@@ -3,7 +3,7 @@ import { Alert, AppState, Keyboard, Modal, Pressable, StyleSheet, Text, View } f
 import { Action, FocusActionRow } from '@/components/Action'
 import { focusTheme as theme } from '@/components/focusTheme'
 import { FocusOption } from '@/features/focus/components/FocusOption'
-import { focusGuard, reportGuardError } from '@/features/focus/services/deepFocus'
+import { focusGuard, hasDeepFocusAccess, reportGuardError } from '@/features/focus/services/deepFocus'
 import { DeepFocusSettings } from '@/features/focus/components/DeepFocusSettings'
 import { FocusSessionClock } from '@/features/focus/components/FocusSessionClock'
 import { FocusSessionResult } from '@/features/focus/components/FocusSessionResult'
@@ -68,7 +68,7 @@ export function FocusScreen({
     const guard = focusGuard
     if (!guard) return
     const check = () => {
-      void guard.isEnabled().then(setGuardPermission, reportGuardError)
+      void guard.getAccess().then((access) => setGuardPermission(hasDeepFocusAccess(access)), reportGuardError)
     }
     check()
     const subscription = AppState.addEventListener('change', (status) => {
@@ -115,13 +115,13 @@ export function FocusScreen({
     }
     const settings = deepFocus
     if (focusGuard && settings?.enabled && settings.blockedApps.length > 0) {
-      const ready = await focusGuard.isEnabled().catch((error: unknown) => {
+      const ready = await focusGuard.getAccess().then(hasDeepFocusAccess).catch((error: unknown) => {
         reportGuardError(error)
         return false
       })
       setGuardPermission(ready)
       if (!ready) {
-        Alert.alert('Deep Focus needs Android access', 'Enable Usage Access and display over other apps to block your selected apps.', [
+        Alert.alert('Finish Deep Focus setup', 'Deep Focus needs Usage Access, Display over other apps, and unrestricted battery use to block your selected apps.', [
           { text: 'Cancel', style: 'cancel' },
           { text: 'Start without Deep Focus', onPress: () => start(false) },
           { text: 'Open setup', onPress: () => setConfiguringDeepFocus(true) },

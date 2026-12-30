@@ -8,7 +8,6 @@ export type GuardAccess = { usage: boolean; overlay: boolean; batteryUnrestricte
 export type GuardSetting = 'usage' | 'overlay' | 'battery'
 
 type FocusGuardModule = {
-  isEnabled(): Promise<boolean>
   getAccess(): Promise<GuardAccess>
   openSettings(access: GuardSetting): Promise<void>
   listApps(): Promise<GuardApp[]>
@@ -22,6 +21,10 @@ const nativeGuard = Platform.OS === 'android'
 
 // An older development APK interprets the list with the opposite meaning.
 export const focusGuard = typeof nativeGuard?.setBlockedSession === 'function' ? nativeGuard : null
+
+export function hasDeepFocusAccess(access: GuardAccess): boolean {
+  return access.usage && access.overlay && access.batteryUnrestricted
+}
 
 export async function syncDeepFocus(active: ActiveSession | null): Promise<void> {
   if (!focusGuard) return
