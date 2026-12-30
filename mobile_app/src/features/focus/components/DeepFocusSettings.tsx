@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AppState, FlatList, Image, Keyboard, Modal, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native'
+import { AppState, FlatList, Image, Keyboard, Linking, Modal, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Action } from '@/components/Action'
 import { KeyboardListForm } from '@/components/KeyboardForm'
 import { focusTheme as theme } from '@/components/focusTheme'
-import { focusGuard } from '../services/deepFocus'
+import { focusGuard, hasDeepFocusAccess } from '../services/deepFocus'
 import type { GuardAccess, GuardApp, GuardSetting } from '../services/deepFocus'
 import type { DeepFocusSettings as Settings } from '../model/sessions'
 
@@ -15,6 +15,9 @@ type Props = {
   onChange: (settings: Settings) => void
   onClose: () => void
 }
+
+const usesHyperOSBatterySettings = Platform.OS === 'android'
+  && /^(xiaomi|redmi|poco)$/i.test(Platform.constants.Manufacturer)
 
 function appKey(app: GuardApp) {
   return app.id
@@ -71,7 +74,7 @@ export function DeepFocusSettings({ settings, busy, onChange, onClose, visible }
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
   const [iconRequests] = useState(() => new Map<string, Promise<string | null>>())
-  const ready = access?.usage && access.overlay
+  const ready = access !== null && hasDeepFocusAccess(access)
   const blocked = useMemo(() => new Set(settings.blockedApps), [settings.blockedApps])
   const query = search.trim().toLowerCase()
   const visibleApps = useMemo(() => apps?.filter((app) => app.label.toLowerCase().includes(query)) ?? [], [apps, query])
@@ -89,7 +92,7 @@ export function DeepFocusSettings({ settings, busy, onChange, onClose, visible }
         if (request !== revision) return
         setAccess(status)
         setError('')
-        if (!status.usage || !status.overlay) {
+        if (!hasDeepFocusAccess(status)) {
           setApps(null)
           return
         }
@@ -116,7 +119,8 @@ export function DeepFocusSettings({ settings, busy, onChange, onClose, visible }
   async function openSettings(setting: GuardSetting) {
     try {
       Keyboard.dismiss()
-      await focusGuard?.openSettings(setting)
+      if (setting === 'battery' && usesHyperOSBatterySettings) await Linking.openSettings()
+      else await focusGuard?.openSettings(setting)
     } catch {
       setError('Could not open this permission screen. Try opening it from Android Settings.')
     }
@@ -150,7 +154,7 @@ export function DeepFocusSettings({ settings, busy, onChange, onClose, visible }
                   <>
                     <View style={[styles.card, styles.intro]}>
                       <Text accessibilityRole="header" style={styles.sectionTitle}>
-                        {access.usage || access.overlay ? 'One permission left' : 'Make space to focus'}
+                        Set up Deep Focus
                       </Text>
                       <Text style={styles.muted}>During a Deep Focus session, Sprout Focus can show a return prompt over apps you choose to block.</Text>
                     </View>
@@ -168,6 +172,15 @@ export function DeepFocusSettings({ settings, busy, onChange, onClose, visible }
                       action="Agree and open overlay settings"
                       granted={access.overlay}
                       onPress={() => void openSettings('overlay')}
+                    />
+                    <PermissionCard
+                      title="Unrestricted battery use"
+                      detail={usesHyperOSBatterySettings
+                        ? 'Keeps the blocker running while another app is open. In App info, go to Power and choose No restrictions.'
+                        : 'Keeps the blocker running while another app is open. In battery settings, find Sprout Focus and allow unrestricted battery use.'}
+                      action={usesHyperOSBatterySettings ? 'Open App info' : 'Open battery settings'}
+                      granted={access.batteryUnrestricted}
+                      onPress={() => void openSettings('battery')}
                     />
                     <View style={[styles.card, styles.privacy]}>
                       <Text style={styles.label}>On this device</Text>
@@ -193,9 +206,6 @@ export function DeepFocusSettings({ settings, busy, onChange, onClose, visible }
                         </View>
                       </View>
                       <Text style={styles.muted}>Your block list applies during Deep Focus sessions.</Text>
-                      {!access.batteryUnrestricted && (
-                        <Action title="Android battery settings (optional)" appearance="focus" secondary onPress={() => void openSettings('battery')} />
-                      )}
                     </View>
                     <View style={styles.row}>
                       <Text accessibilityRole="header" style={styles.sectionTitle}>Apps to block</Text>

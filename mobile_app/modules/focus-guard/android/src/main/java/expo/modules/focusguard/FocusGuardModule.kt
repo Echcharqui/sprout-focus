@@ -21,7 +21,12 @@ internal object GuardAccess {
 
   fun overlay(context: Context): Boolean = Settings.canDrawOverlays(context)
 
-  fun ready(context: Context): Boolean = usage(context) && overlay(context)
+  fun batteryUnrestricted(context: Context): Boolean =
+    context.getSystemService(PowerManager::class.java)
+      ?.isIgnoringBatteryOptimizations(context.packageName) == true
+
+  fun ready(context: Context): Boolean =
+    usage(context) && overlay(context) && batteryUnrestricted(context)
 }
 
 class FocusGuardModule : Module() {
@@ -35,10 +40,7 @@ class FocusGuardModule : Module() {
       mapOf(
         "usage" to GuardAccess.usage(context),
         "overlay" to GuardAccess.overlay(context),
-        "batteryUnrestricted" to (
-          context.getSystemService(PowerManager::class.java)
-            ?.isIgnoringBatteryOptimizations(context.packageName) == true
-        )
+        "batteryUnrestricted" to GuardAccess.batteryUnrestricted(context)
       )
     }
 
